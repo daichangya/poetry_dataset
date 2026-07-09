@@ -32,10 +32,16 @@ pip install mlx-lm
 
 把我给你的压缩包解压,放到一个你方便找到的目录,比如 `~/poetry_project/`。之后的命令都假设你在这个目录下执行(用 `cd` 进去)。
 
-## 第三步:下载底座模型并转换为 MLX 格式
+## 底座模型选择:Qwen2.5-1.5B 还是 Qwen3-1.7B?
+
+**推荐用 Qwen3-1.7B**,它是更新一代的模型,同等体积下能力明显强于 Qwen2.5-1.5B(官方数据显示 Qwen3-1.7B 基座模型的表现接近 Qwen2.5-3B 级别)。本文件夹里的训练数据已经处理成适配 Qwen3 的格式(每条指令末尾自动加了 `/no_think` 标记,关闭 Qwen3 的"思考模式",让它直接输出诗词、不做无关的推理过程)。
+
+如果坚持用 Qwen2.5-1.5B 也完全没问题,把下面命令里的 `--hf-path`/`--model` 换成 `Qwen/Qwen2.5-1.5B-Instruct` 即可,不影响训练数据(多出来的 `/no_think` 对 Qwen2.5 没有特殊含义,模型会当成普通文本忽略,不影响效果)。
+
+## 第三步:下载底座模型并转换为 MLX 格式(Qwen3 版)
 
 ```bash
-mlx_lm.convert --hf-path Qwen/Qwen2.5-1.5B-Instruct -q --mlx-path ./qwen2.5-1.5b-mlx
+mlx_lm.convert --hf-path Qwen/Qwen3-1.7B -q --mlx-path ./qwen3-1.7b-mlx
 ```
 
 - `--hf-path` 指定从 Hugging Face 下载的模型
@@ -50,16 +56,16 @@ export HF_ENDPOINT=https://hf-mirror.com
 
 ```bash
 mlx_lm.lora \
-  --model ./qwen2.5-1.5b-mlx \
+  --model ./qwen3-1.7b-mlx \
   --train \
   --data ./mlx_data \
-  --iters 1000 \
+  --iters 2500 \
   --batch-size 2 \
   --num-layers 8 \
   --learning-rate 2e-4 \
   --adapter-path ./adapters \
-  --save-every 200 \
-  --steps-per-eval 100
+  --save-every 500 \
+  --steps-per-eval 250
 ```
 
 参数说明:
@@ -79,27 +85,29 @@ mlx_lm.lora \
 
 ```bash
 mlx_lm.generate \
-  --model ./qwen2.5-1.5b-mlx \
+  --model ./qwen3-1.7b-mlx \
   --adapter-path ./adapters \
-  --prompt "请以'秋思'为主题,写一首七言绝句" \
+  --prompt "请以'秋思'为主题,写一首七言绝句 /no_think" \
   --max-tokens 200
 ```
 
 看输出效果如何,不满意可以调整第四步的参数重新训练(比如加大 iters)。
 
+> **注意**:测试时提示词末尾记得也带上 `/no_think`,和训练数据保持一致,这样模型才会直接给结果,不会输出思考过程。如果发现输出前面多了一段 `<think>...</think>` 之类的内容,说明没加这个标记,补上就好。
+
 ## 第六步(可选):把 LoRA 权重融合进主模型,方便以后直接用
 
 ```bash
 mlx_lm.fuse \
-  --model ./qwen2.5-1.5b-mlx \
+  --model ./qwen3-1.7b-mlx \
   --adapter-path ./adapters \
-  --save-path ./qwen2.5-1.5b-poetry
+  --save-path ./qwen3-1.7b-poetry
 ```
 
-融合完之后,`./qwen2.5-1.5b-poetry` 就是一个独立的、自带诗词能力的完整模型,以后直接：
+融合完之后,`./qwen3-1.7b-poetry` 就是一个独立的、自带诗词能力的完整模型,以后直接：
 
 ```bash
-mlx_lm.generate --model ./qwen2.5-1.5b-poetry --prompt "写一首关于春天的诗"
+mlx_lm.generate --model ./qwen3-1.7b-poetry --prompt "写一首关于春天的诗 /no_think"
 ```
 
 不需要再带着 `--adapter-path` 了。
