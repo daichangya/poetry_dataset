@@ -1,0 +1,13 @@
+model: ./qwen3-1.7b-mlx
+train: true
+data: ./mlx_data
+iters: 1500
+batch_size: 2
+num_layers: 8
+adapter_path: ./adapters_v5
+save_every: 300
+steps_per_eval: 150
+lr_schedule:
+  name: cosine_decay
+  warmup: 100
+  arguments: [1.0e-4, 1500, 1.0e-5]
