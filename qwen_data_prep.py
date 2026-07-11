@@ -20,7 +20,8 @@ OUTPUT_DIR = Path(__file__).resolve().parent / "data" / "qwen"
 # 配置
 # ============================================================
 MAX_SAMPLES = 100_000
-TRAIN_RATIO = 0.95
+TRAIN_RATIO = 0.90
+VALID_RATIO = 0.05
 RANDOM_SEED = 42
 
 TASK_WEIGHTS = {
@@ -341,9 +342,12 @@ def save_data(samples: list[dict]):
     random.shuffle(samples)
     for s in samples:
         s.pop("_task", None)
-    split_idx = int(len(samples) * TRAIN_RATIO)
-    train = samples[:split_idx]
-    valid = samples[split_idx:]
+    n = len(samples)
+    train_end = int(n * TRAIN_RATIO)
+    valid_end = int(n * (TRAIN_RATIO + VALID_RATIO))
+    train = samples[:train_end]
+    valid = samples[train_end:valid_end]
+    test = samples[valid_end:]
 
     def write_jsonl(data: list[dict], path: Path):
         with open(path, "w", encoding="utf-8") as f:
@@ -352,11 +356,14 @@ def save_data(samples: list[dict]):
 
     train_path = OUTPUT_DIR / "train.jsonl"
     valid_path = OUTPUT_DIR / "valid.jsonl"
+    test_path = OUTPUT_DIR / "test.jsonl"
     write_jsonl(train, train_path)
     write_jsonl(valid, valid_path)
-    print(f"\n数据已保存:")
+    write_jsonl(test, test_path)
+    print(f"\n 数据已保存:")
     print(f"  训练集: {train_path} ({len(train)} 条)")
     print(f"  验证集: {valid_path} ({len(valid)} 条)")
+    print(f"  测试集: {test_path} ({len(test)} 条)")
 
 
 def main():
