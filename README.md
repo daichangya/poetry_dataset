@@ -143,3 +143,102 @@ python pingze_check.py "床前明月光，疑是地上霜。举头望明月，�
 ---
 
 跑的过程中不管遇到什么报错,把完整报错信息直接发给我,我帮你分析解决。
+
+
+---
+
+## Qwen3.5-4B 版（新增，效果更好）
+
+如果你的 Mac 内存 >= 24GB，推荐用 Qwen3.5-4B-4bit，比 1.7B 模型诗词质量显著提升。
+
+### 数据准备
+
+```bash
+conda activate poetry
+python qwen_data_prep.py
+```
+
+从 Poetry_CN 的 55 万首诗词中提取 10 万条 ChatML 格式训练数据，包含 6 种任务：续写、标题作诗、对下句、风格模仿、首句续写、诗词赏析。生成的数据在 `qwen35_data/` 目录（train.jsonl 113MB 未入 git，需本地运行脚本生成）。
+
+### 底座模型
+
+直接使用 MLX 社区已量化的版本，无需自己转换：
+
+```
+mlx-community/Qwen3.5-4B-4bit
+```
+
+模型参数：4B，32 层，2560 隐藏维度，4-bit 量化后约 2.5GB 显存占用。
+
+### LoRA 微调
+
+```bash
+bash run_qwen.sh train --iters 2000 --batch-size 2 --num-layers 16
+```
+
+或直接用 Python：
+
+```bash
+python qwen_lora_train.py --iters 2000 --batch-size 2 --num-layers 16
+```
+
+已训练结果参考（1000 iters, batch=1, num-layers=8, M3 Max 64GB）：
+
+| 指标 | 初始 | 最终 |
+|---|---|---|
+| Val loss | 3.480 | 1.456 (best) |
+| Train loss | ~3.2 | ~1.6 |
+| 峰值内存 | — | 20.2 GB |
+| 耗时 | — | ~4 小时 |
+| 适配器大小 | — | 15MB × 11 checkpoints |
+
+适配器保存在 `adapters_4b/`（已 gitignore）。
+
+### 推理生成
+
+```bash
+bash run_qwen.sh chat
+```
+
+进入交互模式，支持：
+
+- 写一首关于秋天的七言绝句
+- 请以「春风又绿江南岸」为首句，续写一首诗
+- 请根据上句对出下句：落霞与孤鹜齐飞
+- 请模仿李白的风格，创作一首诗
+
+单次生成：
+
+```bash
+bash run_qwen.sh chat --prompt "写一首关于山居的七言绝句"
+```
+
+### 纯 CLI 调用
+
+```bash
+python -m mlx_lm generate \
+  --model mlx-community/Qwen3.5-4B-4bit \
+  --adapter-path adapters_4b \
+  --prompt "写一首七言绝句，主题中秋登高思乡" \
+  --max-tokens 200 --temp 0.7
+```
+
+### 生成效果示例
+
+```
+春天七绝：
+枯荷听雨半残秋，忽报黄莺却唤愁。
+今日东风三日暖，同看柳絮上扬州。
+
+秋天五律：
+锦袍禁晓霜，寒露湿青裳。
+落叶辞高树，疏钟下远冈。
+山空林有鸟，水浅石生烟。
+莫道秋萧瑟，乾坤好旧年。
+
+李白风格：
+醉后同登最高顶，长风送我濯尘缨。
+黄河水浊山如玉，北斗阑干夜未生。
+三杯好酒呼万客，一笑真言惊百神。
+疑是蓬莱深处去，青鸟衔书下碧冥。
+```

@@ -55,4 +55,4 @@ go-site/
 .shared/
 .next/
 adapters/
-qwen2.5-1.5b-mlx/
+qwen2.5-1.5b-mlx/adapters_4b/
